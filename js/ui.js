@@ -33,7 +33,7 @@ function renderMetrics(s){
   const timeEl=$(type+'Time');if(timeEl)timeEl.textContent=fmtTime(row.created_at);
  }
 }
-function sensorLabel(type){return DEVICE.sensors[type]?.label||type.replace(/_/g,' ').replace(/\\b\\w/g,ch=>ch.toUpperCase());}
+function sensorLabel(type){return DEVICE.sensors[type]?.label||type.replace(/_/g,' ').replace(/\b\w/g,ch=>ch.toUpperCase());}
 function renderDynamicSensors(s){
  const known=new Set(DEVICE.sensorTypes), extras=[...new Set(s.rows.map(r=>r.sensor_type).filter(t=>!known.has(t)))];
  const host=$('dynamicSensorGrid'), heading=$('dynamicSensorHeading');if(!host)return;
