@@ -31,8 +31,7 @@ const actions = {
   checkUpdate:()=>doCheckUpdate(),
   applyUpdate:async()=>{
     if(getOperatingMode()==='SAFE'){
-      setUpdate({status:'blocked',message:'SAFE profile is active. Switch to NORMAL mode before applying an approved software update.'});
-      render();
+      alert('SAFE profile is active. Switch to NORMAL mode before applying an approved software update.');
       return;
     }
     if(!confirm('Apply the approved update? The new version will activate and reload the dashboard.'))return;
