@@ -38,6 +38,22 @@ export function buildInsights(rows, deviceStatus) {
     if (staleMins > 5) insights.push({ level:'warn', title:`${meta.label} stale`, text:`No new ${meta.label.toLowerCase()} reading for ${fmt(staleMins,0)} minutes.`, evidence:new Date(latest.created_at).toLocaleString() });
   }
 
+  // Newly introduced sensor types receive descriptive, non-alarm insights until reviewed ranges exist.
+  for (const type of [...new Set(rows.map(r => r.sensor_type))]) {
+    if (DEVICE.sensorTypes.includes(type)) continue;
+    const list = rows.filter(r => r.sensor_type === type);
+    if (!list.length) continue;
+    const latest = list[0];
+    const label = type.replace(/_/g, ' ');
+    const ageMinutes = (now - new Date(latest.created_at).getTime()) / 60000;
+    insights.push({
+      level: ageMinutes > 5 ? 'warn' : 'info',
+      title: `${label} · latest reading`,
+      text: `Latest recorded value is ${fmt(latest.sensor_value)} ${latest.unit}. No normal operating range is configured for this sensor yet.`,
+      evidence: `${list.length} buffered records · ${new Date(latest.created_at).toLocaleString()}`
+    });
+  }
+
   if (deviceStatus.code === 'OFFLINE' || deviceStatus.code === 'WAITING') {
     insights.push({ level:'warn', title:'Device connectivity', text:`${DEVICE.name} is ${deviceStatus.code.toLowerCase()}. ${deviceStatus.detail}`, evidence:deviceStatus.code });
   } else if (deviceStatus.code === 'ONLINE') {
@@ -55,5 +71,5 @@ export function buildInsights(rows, deviceStatus) {
     if (gaps.length) insights.push({ level:'info', title:'Data gaps detected', text:`Detected ${gaps.length} interval gap(s) over recent records. Largest gap ${fmt(Math.max(...gaps)/60000,1)} minutes.`, evidence:'recent 50 records' });
   }
 
-  return insights.slice(0, 8);
+  return insights.slice(0, 12);
 }
