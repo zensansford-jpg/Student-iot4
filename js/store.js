@@ -20,23 +20,29 @@ export function setRows(rows) {
   const valid = [];
   const seen = new Set();
   for (const r of rows || []) {
-    const id = r?.id ?? `${r?.created_at}-${r?.sensor_type}-${r?.sensor_value}`;
-    if (seen.has(id)) continue;
-    const type = String(r?.sensor_type || '').toLowerCase();
-    if (!DEVICE.sensorTypes.includes(type)) continue;
-    if (String(r?.sensor_name || '') !== DEVICE.name) continue;
+    const type = String(r?.sensor_type || '').trim().toLowerCase();
+    const sensorName = String(r?.sensor_name || '').trim();
     const value = Number(r?.sensor_value);
-    if (!Number.isFinite(value)) continue;
+    const timestamp = new Date(r?.created_at).getTime();
+    const id = r?.id ?? `${r?.created_at}-${type}-${value}`;
+    if (seen.has(id)) continue;
+    if (sensorName !== DEVICE.name) continue;
+    if (!/^[a-z][a-z0-9_]{1,39}$/.test(type)) continue;
+    if (!Number.isFinite(value) || Math.abs(value) > 1e9) continue;
+    if (!Number.isFinite(timestamp)) continue;
     const meta = DEVICE.sensors[type];
-    if (value < meta.min - 50 || value > meta.max + 150) continue; // sanity guard, not fake correction
+    // Keep the original DHT11 sanity guard; unknown future sensors get finite-value validation only
+    // until their actual module range and calibration are confirmed.
+    if (meta && (value < meta.min - 50 || value > meta.max + 150)) continue;
+    const unit = String(r?.unit || meta?.unit || 'unitless').trim().slice(0,24);
     seen.add(id);
     valid.push({
       id: r.id,
       created_at: r.created_at,
-      sensor_name: r.sensor_name,
+      sensor_name: sensorName,
       sensor_type: type,
       sensor_value: value,
-      unit: r.unit || meta.unit
+      unit
     });
   }
   valid.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));

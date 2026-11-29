@@ -51,8 +51,8 @@
     <main class="main">
       <header class="topbar" id="overview">
         <div>
-          <p class="eyebrow">NEURAL CORE / STUDENTIoT3</p>
-          <h1>AI-Powered IoT Command Center</h1>
+          <p class="eyebrow">NEURAL CORE / STUDENTIoT4</p>
+          <h1>Autonomous IoT Intelligence Environment</h1>
           <p class="muted">Real ESP32-01 DHT11 telemetry via Supabase. No simulated production readings.</p>
         </div>
         <div class="topbar-actions">
@@ -208,6 +208,7 @@
       <section class="section" id="data">
         <div class="section-head"><div><p class="eyebrow">DATA CENTER</p><h2>Historical Readings</h2></div><p class="muted">Search, filter, and export real sensor records.</p></div>
         <div class="panel">
+          <div id="dynamicSensorHeading" class="section-head dynamic-sensor-heading" hidden><div><p class="eyebrow">AUTO-DISCOVERY</p><h3>Additional Sensors</h3></div><p class="muted">Only sensor types with real Supabase readings appear here.</p></div><div id="dynamicSensorGrid" class="dynamic-sensor-grid"><p class="empty">Waiting for additional sensor types...</p></div>
           <div class="filters">
             <select id="filterType" aria-label="Filter by sensor type"><option value="all">All sensors</option><option value="temperature">Temperature</option><option value="humidity">Humidity</option></select>
             <input id="filterSearch" type="search" placeholder="Search device/type/value/time" aria-label="Search readings">

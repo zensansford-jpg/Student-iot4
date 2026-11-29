@@ -4,12 +4,13 @@ import { subscribe, getState, setUpdate } from './store.js';
 import { bindUI, render } from './ui.js';
 import { initNeuralViz, pushPulse } from './neural-viz.js';
 import { checkForUpdate, applyUpdate, repairAppCache, registerSW } from './software-center.js';
+import { initCommandCenter, shouldRefreshDashboard, getOperatingMode } from './command-center.js';
 
 function downloadCsv(filename, rows) {
   const header = ['id','created_at','sensor_name','sensor_type','sensor_value','unit'];
   const escape = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
   const lines = [header.join(',')].concat(rows.map(r => header.map(h => escape(r[h])).join(',')));
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([lines.join('\\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = filename; a.click();
   URL.revokeObjectURL(a.href);
@@ -29,6 +30,10 @@ const actions = {
   refresh:()=>loadReadings(true),
   checkUpdate:()=>doCheckUpdate(),
   applyUpdate:async()=>{
+    if(getOperatingMode()==='SAFE'){
+      alert('SAFE profile is active. Switch to NORMAL mode before applying an approved software update.');
+      return;
+    }
     if(!confirm('Apply the approved update? The new version will activate and reload the dashboard.'))return;
     try{await applyUpdate();}catch(error){setUpdate({status:'error',message:error.message||'Update could not be applied.'});render();}
   },
@@ -41,12 +46,15 @@ const actions = {
 };
 async function boot(){
   document.getElementById('appVersion')?.replaceChildren(document.createTextNode(APP.version));
-  bindUI(actions);subscribe(()=>render());render();
+  initCommandCenter();
+  bindUI(actions);
+  subscribe(()=>{if(shouldRefreshDashboard())render();});
+  render();
   const canvas=document.getElementById('neuralCanvas');if(canvas)initNeuralViz(canvas);
   await initSupabase();
   let lastId=null;
   subscribe(s=>{const id=s.rows[0]?.id;if(id&&id!==lastId){lastId=id;pushPulse();}});
-  setInterval(render,RUNTIME.statusTickMs);
+  setInterval(()=>{if(shouldRefreshDashboard())render();},RUNTIME.statusTickMs);
   registerSW().then(r=>{if(r.supported)console.log('SW registered');});
   doCheckUpdate();
   setInterval(doCheckUpdate,UPDATE.checkIntervalMs);
