@@ -5,6 +5,7 @@ import { bindUI, render } from './ui.js';
 import { initNeuralViz, pushPulse } from './neural-viz.js';
 import { checkForUpdate, applyUpdate, repairAppCache, registerSW } from './software-center.js';
 import { initCommandCenter, shouldRefreshDashboard, getOperatingMode } from './command-center.js';
+import { initDeviceControl } from './device-control.js';
 
 function downloadCsv(filename, rows) {
   const header = ['id','created_at','sensor_name','sensor_type','sensor_value','unit'];
@@ -52,6 +53,7 @@ async function boot(){
   render();
   const canvas=document.getElementById('neuralCanvas');if(canvas)initNeuralViz(canvas);
   await initSupabase();
+  await initDeviceControl();
   let lastId=null;
   subscribe(s=>{const id=s.rows[0]?.id;if(id&&id!==lastId){lastId=id;pushPulse();}});
   setInterval(()=>{if(shouldRefreshDashboard())render();},RUNTIME.statusTickMs);
