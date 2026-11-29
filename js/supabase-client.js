@@ -32,7 +32,6 @@ export async function loadReadings(showPending = false) {
       .from(SUPABASE.table)
       .select('id,created_at,sensor_name,sensor_type,sensor_value,unit')
       .eq('sensor_name', DEVICE.name)
-      .in('sensor_type', DEVICE.sensorTypes)
       .order('created_at', { ascending: false })
       .limit(RUNTIME.maxRows);
     if (error) throw error;
@@ -67,7 +66,7 @@ export function subscribeRealtime() {
     const row = payload.new;
     if (!row) return;
     if (String(row.sensor_name) !== DEVICE.name) return;
-    if (!DEVICE.sensorTypes.includes(String(row.sensor_type).toLowerCase())) return;
+    if (!/^[a-z][a-z0-9_]{1,39}$/.test(String(row.sensor_type || '').trim().toLowerCase())) return;
     upsertRow(row);
     setConnection({ realtime: 'ok', supabase: 'ok', lastError: null, lastSync: new Date().toISOString() });
   }).subscribe(status => {
