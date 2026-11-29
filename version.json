@@ -1,13 +1,15 @@
 {
-  "name": "Neural Core — StudentIoT3",
-  "version": "1.0.0",
-  "releasedAt": "2026-11-22",
+  "name": "Neural Core — StudentIoT4",
+  "version": "1.1.0",
+  "releasedAt": "2026-11-29",
   "channel": "stable",
   "approved": true,
   "notes": [
-    "Initial Neural Core evolution: real Supabase integration, neural visualization, analytics, and safe software center.",
-    "Removed simulated production readings; preserved StudentIoT3 data contract."
+    "Restored the missing JavaScript application modules.",
+    "Connected the dashboard to the existing Supabase sensor_readings table.",
+    "Added Realtime INSERT updates and a 15-second REST polling fallback.",
+    "Preserved the ESP32-01 DHT11 temperature and humidity data contract."
   ],
-  "source": "https://github.com/zensansford-jpg/Student-iot3",
-  "rollbackVersion": "0.9.0-demo"
+  "source": "https://github.com/zensansford-jpg/Student-iot4",
+  "rollbackVersion": "1.0.0"
 }
