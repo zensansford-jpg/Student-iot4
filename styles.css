@@ -197,3 +197,5 @@ html[data-theme="light"] .filters input,html[data-theme="light"] .filters select
 .dynamic-sensor-card>small { display:block; overflow-wrap:anywhere; }
 .status-pill.info { color:var(--cyan); border-color:rgba(92,225,230,.22); background:rgba(92,225,230,.07); }
 @media(max-width:640px){.dynamic-sensor-grid{grid-template-columns:1fr}.dynamic-sensor-meta{flex-direction:column}}
+
+.dynamic-sensor-heading[hidden] { display:none !important; }
