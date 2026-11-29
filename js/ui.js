@@ -15,7 +15,7 @@ export function bindUI(actions){
  $('themeToggle')?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;localStorage.setItem(UPDATE.themeKey,next);});
  const savedTheme=localStorage.getItem(UPDATE.themeKey);if(savedTheme)document.documentElement.dataset.theme=savedTheme;
 }
-export function render(){const s=getState(),ds=deviceStatus();renderStatus(s,ds);renderMetrics(s);renderTable(s);renderChart(s);renderInsights(s,ds);renderSoftware(s);renderVizDetails(s,ds);}
+export function render(){const s=getState(),ds=deviceStatus();renderStatus(s,ds);renderMetrics(s);renderDynamicSensors(s);renderTable(s);renderChart(s);renderInsights(s,ds);renderSoftware(s);renderVizDetails(s,ds);}
 function setBadge(el,text,cls){if(!el)return;el.textContent=text;el.className=`badge ${cls}`;}
 function renderStatus(s,ds){
  setBadge($('supabaseBadge'),s.connection.supabase==='ok'?'Supabase connected':s.connection.supabase==='error'?'Supabase error':'Supabase connecting',s.connection.supabase==='ok'?'ok':s.connection.supabase==='error'?'err':'warn');
@@ -33,10 +33,28 @@ function renderMetrics(s){
   const timeEl=$(type+'Time');if(timeEl)timeEl.textContent=fmtTime(row.created_at);
  }
 }
+function sensorLabel(type){return DEVICE.sensors[type]?.label||type.replace(/_/g,' ').replace(/\\b\\w/g,ch=>ch.toUpperCase());}
+function renderDynamicSensors(s){
+ const known=new Set(DEVICE.sensorTypes), extras=[...new Set(s.rows.map(r=>r.sensor_type).filter(t=>!known.has(t)))];
+ const host=$('dynamicSensorGrid'), heading=$('dynamicSensorHeading');if(!host)return;
+ if(heading)heading.hidden=!extras.length;
+ if(!extras.length){host.innerHTML='<p class="empty">No additional sensor types have reported yet. New sensors will appear here automatically after their first valid Supabase reading.</p>';return;}
+ const latest=latestByType(s.rows);
+ host.innerHTML=extras.map(type=>{
+  const row=latest[type],count=s.rows.filter(r=>r.sensor_type===type).length;
+  return `<article class="panel dynamic-sensor-card"><div class="panel-head"><h3>${esc(sensorLabel(type))}</h3><span class="status-pill info">NEW SENSOR</span></div><div class="dynamic-sensor-value">${esc(row.sensor_value)} <small>${esc(row.unit)}</small></div><p class="muted">Latest verified database value</p><div class="dynamic-sensor-meta"><span>${count} buffered record(s)</span><span>${esc(fmtTime(row.created_at))}</span></div><small class="muted">Type: <code>${esc(type)}</code> · No health threshold configured yet</small></article>`;
+ }).join('');
+ const select=$('filterType');
+ if(select){
+  const selected=select.value,existing=new Set([...select.options].map(o=>o.value));
+  for(const type of extras)if(!existing.has(type)){const opt=document.createElement('option');opt.value=type;opt.textContent=sensorLabel(type);select.append(opt);}
+  select.value=selected;
+ }
+}
 function renderTable(s){
  const rows=filteredRows(),body=$('readingsTable');if(!body)return;
  if(!rows.length){body.innerHTML='<tr><td colspan="6" class="empty">No real readings match the current filters. Waiting for ESP32-01 telemetry or adjust filters.</td></tr>';return;}
- body.innerHTML=rows.slice(0,50).map(r=>{const meta=DEVICE.sensors[r.sensor_type]||{label:r.sensor_type,unit:r.unit};const normal=r.sensor_type==='temperature'?r.sensor_value>=15&&r.sensor_value<=35:r.sensor_value>=20&&r.sensor_value<=90;return `<tr><td><span class="dot ${r.sensor_type}"></span>${esc(meta.label)}</td><td>${esc(r.sensor_name)}</td><td><strong>${esc(r.sensor_value)} ${esc(r.unit)}</strong></td><td>${esc(fmtTime(r.created_at))}</td><td><span class="status-pill ${normal?'ok':'warn'}">${normal?'Normal':'Check'}</span></td><td><span class="status-pill ok">Real</span></td></tr>`;}).join('');
+ body.innerHTML=rows.slice(0,50).map(r=>{const meta=DEVICE.sensors[r.sensor_type]||{label:sensorLabel(r.sensor_type)};const normal=r.sensor_type==='temperature'?(r.sensor_value>=15&&r.sensor_value<=35):r.sensor_type==='humidity'?(r.sensor_value>=20&&r.sensor_value<=90):null;return `<tr><td><span class="dot ${esc(r.sensor_type)}"></span>${esc(meta.label)}</td><td>${esc(r.sensor_name)}</td><td><strong>${esc(r.sensor_value)} ${esc(r.unit)}</strong></td><td>${esc(fmtTime(r.created_at))}</td><td><span class="status-pill ${normal===null?'info':normal?'ok':'warn'}">${normal===null?'Unrated':normal?'Normal':'Check'}</span></td><td><span class="status-pill ok">Real</span></td></tr>`;}).join('');
 }
 function renderChart(s){const rangeMs=RUNTIME.chartRanges[s.ui.range]||RUNTIME.chartRanges['1H'],cutoff=Date.now()-rangeMs;for(const type of DEVICE.sensorTypes){const pts=s.rows.filter(r=>r.sensor_type===type&&new Date(r.created_at).getTime()>=cutoff).slice().reverse();drawSingleChart(type,pts);}}
 function drawSingleChart(type,pts){
