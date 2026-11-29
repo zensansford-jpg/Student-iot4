@@ -1,24 +1,27 @@
-import { getState, deviceStatus } from './store.js';
+import { getState, deviceStatus, latestByType } from './store.js';
 
 const KEY = 'studentiot4-neural-command-state-v1';
 const defaults = { mode: 'NORMAL', automation: false, refreshPaused: false, alerts: [], history: [] };
 let state = load();
 let root;
+let monitorTimer = null;
 
 function load() {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
   catch { return { ...defaults }; }
 }
 function save() {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (error) { console.warn('Command Center state could not be persisted.', error); }
   render();
 }
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function stamp() { return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' }); }
+function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+function formatReading(row) { return row ? `${row.sensor_value} ${row.unit} · ${new Date(row.created_at).toLocaleString()}` : 'No reading received yet.'; }
 function record(title, detail, status='complete') {
-  state.history.unshift({ id: crypto.randomUUID?.() || String(Date.now()), title, detail, status, time: stamp() });
+  state.history.unshift({ id: makeId(), title, detail, status, time: stamp() });
   state.history = state.history.slice(0, 12);
   save();
 }
@@ -31,7 +34,7 @@ function addAlert(title, detail, level='warning') {
 function currentSnapshot() {
   const s = getState();
   const d = deviceStatus();
-  return { device:d, supabase:s.connection.supabase, realtime:s.connection.realtime, rows:s.rows.length, latest:s.rows[0] || null };
+  return { device:d, supabase:s.connection.supabase, realtime:s.connection.realtime, rows:s.rows.length, latest:s.rows[0] || null, byType:latestByType(s.rows), lastSync:s.connection.lastSync };
 }
 function runDiagnostics() {
   const x = currentSnapshot();
@@ -50,6 +53,16 @@ function execute(raw) {
   const text = raw.trim();
   if (!text) return;
   const q = text.toLowerCase();
+  if (q === 'help' || q.includes('what can you do') || q.includes('commands')) {
+    return 'Available read-only queries: status, connection status, latest readings, temperature, humidity. Software actions: run diagnostics, enable/disable automation, safe/normal/performance mode, pause/resume dashboard refresh, acknowledge alerts.';
+  }
+  if (q.includes('latest') || q.includes('temperature') || q.includes('humidity') || q.includes('connection')) {
+    const x = currentSnapshot();
+    if (q.includes('temperature')) return 'Latest temperature: ' + formatReading(x.byType.temperature);
+    if (q.includes('humidity')) return 'Latest humidity: ' + formatReading(x.byType.humidity);
+    if (q.includes('connection')) return `Supabase: ${x.supabase}. Realtime: ${x.realtime}. Device: ${x.device.code} — ${x.device.detail}`;
+    return `Latest real readings — Temperature: ${formatReading(x.byType.temperature)} | Humidity: ${formatReading(x.byType.humidity)}. These values come from the current Supabase reading buffer.`;
+  }
   if (q.includes('status') || q.includes('health') || q.includes('diagnostic') || q.includes('scan')) {
     runDiagnostics();
     return 'I ran a live software diagnostic using the current Supabase, Realtime, and ESP32 telemetry states.';
@@ -64,7 +77,7 @@ function execute(raw) {
   }
   if (q.includes('safe mode')) {
     state.mode = 'SAFE'; save(); record('Operating mode changed', 'SAFE mode selected.');
-    return 'SAFE mode is active. The dashboard will avoid automatic UI update application and hardware actions are not available.';
+    return 'SAFE profile is selected as a software preference. It does not currently enforce update restrictions or send hardware commands.';
   }
   if (q.includes('performance mode')) {
     state.mode = 'PERFORMANCE'; save(); record('Operating mode changed', 'PERFORMANCE mode selected.');
@@ -86,7 +99,7 @@ function execute(raw) {
     state.alerts = state.alerts.map(a => ({ ...a, acknowledged:true })); save(); record('Alerts acknowledged', 'All current alerts were marked as acknowledged.');
     return 'All current alerts have been acknowledged.';
   }
-  return 'I do not recognize that software command yet. Try: run diagnostics, enable automation, safe mode, pause dashboard, resume dashboard, or acknowledge alerts.';
+  return 'I do not recognize that software command yet. Try: help, status, latest readings, temperature, humidity, connection status, run diagnostics, enable automation, safe mode, pause dashboard, or acknowledge alerts.';
 }
 function assistantReply(message) {
   const result = execute(message);
@@ -177,7 +190,8 @@ function mount() {
 }
 export function initCommandCenter() {
   mount();
-  window.setInterval(() => {
+  if (monitorTimer) window.clearInterval(monitorTimer);
+  monitorTimer = window.setInterval(() => {
     const d = deviceStatus();
     if (state.automation && d.code === 'OFFLINE') addAlert('ESP32 telemetry is stale', d.detail);
     if (state.automation && d.code === 'ERROR') addAlert('Telemetry runtime error', d.detail, 'error');
