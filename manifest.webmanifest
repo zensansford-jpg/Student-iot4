@@ -1,5 +1,5 @@
 {
-  "name": "Neural Core — StudentIoT3",
+  "name": "Neural Core — StudentIoT4",
   "short_name": "Neural Core",
   "description": "Real-time ESP32 DHT11 IoT command center powered by Supabase.",
   "start_url": "./index.html",
