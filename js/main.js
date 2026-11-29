@@ -4,7 +4,7 @@ import { subscribe, getState, setUpdate } from './store.js';
 import { bindUI, render } from './ui.js';
 import { initNeuralViz, pushPulse } from './neural-viz.js';
 import { checkForUpdate, applyUpdate, repairAppCache, registerSW } from './software-center.js';
-import { initCommandCenter, shouldRefreshDashboard } from './command-center.js';
+import { initCommandCenter, shouldRefreshDashboard, getOperatingMode } from './command-center.js';
 
 function downloadCsv(filename, rows) {
   const header = ['id','created_at','sensor_name','sensor_type','sensor_value','unit'];
@@ -30,6 +30,11 @@ const actions = {
   refresh:()=>loadReadings(true),
   checkUpdate:()=>doCheckUpdate(),
   applyUpdate:async()=>{
+    if(getOperatingMode()==='SAFE'){
+      setUpdate({status:'blocked',message:'SAFE profile is active. Switch to NORMAL mode before applying an approved software update.'});
+      render();
+      return;
+    }
     if(!confirm('Apply the approved update? The new version will activate and reload the dashboard.'))return;
     try{await applyUpdate();}catch(error){setUpdate({status:'error',message:error.message||'Update could not be applied.'});render();}
   },
