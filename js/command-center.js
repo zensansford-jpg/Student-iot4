@@ -199,3 +199,4 @@ export function initCommandCenter() {
   }, 5000);
 }
 export function shouldRefreshDashboard() { return !state.refreshPaused; }
+export function getOperatingMode() { return state.mode; }
